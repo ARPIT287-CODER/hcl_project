@@ -1,0 +1,42 @@
+{
+  "name": "Retail Executive Theme",
+  "dataColors": [
+    "#1E3A8A",
+    "#0D9488",
+    "#F59E0B",
+    "#E11D48",
+    "#6366F1",
+    "#10B981",
+    "#8B5CF6",
+    "#EC4899"
+  ],
+  "background": "#F8FAFC",
+  "foreground": "#0F172A",
+  "tableAccent": "#1E3A8A",
+  "visualStyles": {
+    "*": {
+      "*": {
+        "background": [
+          {
+            "color": { "solid": { "color": "#FFFFFF" } },
+            "transparency": 0
+          }
+        ],
+        "border": [
+          {
+            "show": true,
+            "color": { "solid": { "color": "#E2E8F0" } },
+            "radius": 8
+          }
+        ],
+        "title": [
+          {
+            "fontColor": { "solid": { "color": "#0F172A" } },
+            "fontSize": 13,
+            "fontFamily": "Segoe UI Semibold"
+          }
+        ]
+      }
+    }
+  }
+}

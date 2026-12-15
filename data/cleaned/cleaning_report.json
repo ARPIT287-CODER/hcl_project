@@ -1,0 +1,33 @@
+{
+  "raw_rows": 7084,
+  "cleaned_rows": 7000,
+  "duplicates_removed": 84,
+  "discounts_repaired": 76,
+  "regions_standardized": 159,
+  "genders_standardized": 267,
+  "ages_repaired_or_imputed": 146,
+  "incomes_imputed": 245,
+  "ratings_imputed": 420,
+  "satisfaction_imputed": 175,
+  "delivery_dates_imputed": 120,
+  "remaining_null_cells": 0,
+  "date_range": {
+    "min_order_date": "2023-01-01",
+    "max_order_date": "2024-12-31"
+  },
+  "summary_kpis": {
+    "total_sales": 76731189.27,
+    "total_profit": 25127882.66,
+    "total_orders": 7000,
+    "unique_customers": 1576,
+    "avg_order_value": 10961.6,
+    "profit_margin_pct": 32.75,
+    "return_rate_pct": 12.57
+  },
+  "star_schema": {
+    "dim_locations_rows": 48,
+    "dim_products_rows": 25,
+    "dim_customers_rows": 1576,
+    "fact_sales_rows": 7000
+  }
+}

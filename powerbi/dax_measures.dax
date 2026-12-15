@@ -1,0 +1,68 @@
+// ============================================================================
+// Project 1: Sales Performance Dashboard (Retail & E-Commerce)
+// Power BI DAX Measures (designed for data/star_schema tables)
+// ============================================================================
+
+// --- Core KPI Card Measures ---
+Total Sales = SUM(fact_sales[Sales])
+
+Total Profit = SUM(fact_sales[Profit])
+
+Total Cost = SUM(fact_sales[Cost])
+
+Total Orders = DISTINCTCOUNT(fact_sales[Transaction_ID])
+
+Unique Customers = DISTINCTCOUNT(fact_sales[Customer_ID])
+
+Total Units Sold = SUM(fact_sales[Quantity])
+
+Average Order Value = DIVIDE([Total Sales], [Total Orders], 0)
+
+Profit Margin % = DIVIDE([Total Profit], [Total Sales], 0)
+
+Total Discount Given = SUM(fact_sales[Discount_Amount])
+
+Average Discount % = AVERAGE(fact_sales[Discount])
+
+// --- Returns & Customer Experience Measures ---
+Returned Orders = CALCULATE([Total Orders], fact_sales[Is_Returned] = 1)
+
+Return Rate % = DIVIDE([Returned Orders], [Total Orders], 0)
+
+Average Customer Rating = AVERAGE(fact_sales[Customer_Rating])
+
+Avg Delivery Days = AVERAGE(fact_sales[Delivery_Days])
+
+// --- Time Intelligence & Growth Measures (requires Calendar / Date table) ---
+Sales LY = CALCULATE([Total Sales], SAMEPERIODLASTYEAR('Calendar'[Date]))
+
+YoY Sales Growth % =
+VAR CurrentSales = [Total Sales]
+VAR PriorSales = [Sales LY]
+RETURN
+    DIVIDE(CurrentSales - PriorSales, PriorSales, BLANK())
+
+MoM Sales Growth % =
+VAR CurrentSales = [Total Sales]
+VAR PrevMonthSales = CALCULATE([Total Sales], PREVIOUSMONTH('Calendar'[Date]))
+RETURN
+    DIVIDE(CurrentSales - PrevMonthSales, PrevMonthSales, BLANK())
+
+YTD Cumulative Sales = TOTALYTD([Total Sales], 'Calendar'[Date])
+
+// --- Regional & Ranking Measures ---
+Regional Sales Share % =
+DIVIDE(
+    [Total Sales],
+    CALCULATE([Total Sales], ALL(dim_locations[Region])),
+    0
+)
+
+Product Rank in Region =
+RANKX(
+    ALLSELECTED(dim_products[Product]),
+    [Total Sales],
+    ,
+    DESC,
+    DENSE
+)

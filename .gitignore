@@ -1,0 +1,19 @@
+# Virtual environment & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# PyCharm local workspace noise (keep runConfigurations & misc/modules if desired, ignore workspace state)
+.idea/workspace.xml
+.idea/usage.statistics.xml
+.idea/shelf/
+.idea/inspectionProfiles/
+
+# OS & temporary files
+.DS_Store
+Thumbs.db
+*.log
+*.db

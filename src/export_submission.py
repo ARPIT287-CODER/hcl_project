@@ -1,4 +1,4 @@
-"""Generate submission-ready .xlsx and .pdf output files for project submission portals."""
+"""Generate submission-ready combined .xlsx and .pdf output files with GitHub link."""
 
 from __future__ import annotations
 
@@ -21,10 +21,11 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-from src.config import BASE_DIR, CLEANED_DATA_PATH, CLEANING_REPORT_PATH
+from src.config import BASE_DIR, CLEANED_DATA_PATH, CLEANING_REPORT_PATH, STAR_SCHEMA_DIR
 from src.data_cleaning import run_cleaning_pipeline
 from src.sql_analytics import load_star_schema_to_sqlite, run_analytical_queries
 
+GITHUB_REPO_URL = "https://github.com/ARPIT287-CODER/hcl_project.git"
 SUBMISSIONS_DIR = BASE_DIR / "submissions"
 
 
@@ -36,9 +37,14 @@ def _style_worksheet(ws) -> None:
         cell.font = header_font
         cell.alignment = Alignment(horizontal="center", vertical="center")
 
-    for col_idx, col_cells in enumerate(ws.columns, start=1):
-        max_len = max((len(str(c.value)) if c.value is not None else 0) for c in col_cells)
-        ws.column_dimensions[get_column_letter(col_idx)].width = min(max(max_len + 4, 12), 38)
+    # Sample top 100 rows for fast column auto-sizing on large tables
+    for col_idx in range(1, ws.max_column + 1):
+        max_len = 0
+        for row_idx in range(1, min(ws.max_row, 100) + 1):
+            val = ws.cell(row=row_idx, column=col_idx).value
+            if val is not None:
+                max_len = max(max_len, len(str(val)))
+        ws.column_dimensions[get_column_letter(col_idx)].width = min(max(max_len + 4, 12), 48)
     ws.freeze_panes = "A2"
 
 
@@ -48,14 +54,19 @@ def export_excel_workbook(
     sql_results: dict[str, pd.DataFrame],
     out_path: Path,
 ) -> Path:
-    """Create a multi-sheet styled Excel workbook summarizing KPIs, trends, and SQL outputs."""
+    """Combine KPIs, SQL outputs, cleaning audit, and all CSV datasets into one .xlsx file."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     kpi_rows = [
+        {"Metric": "Project Title", "Value": "Project 1: Retail Sales Performance Dashboard"},
+        {"Metric": "GitHub Repository", "Value": GITHUB_REPO_URL},
         {"Metric": "Raw Dataset Rows", "Value": report["raw_rows"]},
         {"Metric": "Cleaned Unique Orders", "Value": report["cleaned_rows"]},
         {"Metric": "Duplicate Rows Removed", "Value": report["duplicates_removed"]},
-        {"Metric": "Date Range", "Value": f"{report['date_range']['min_order_date']} to {report['date_range']['max_order_date']}"},
+        {
+            "Metric": "Date Range",
+            "Value": f"{report['date_range']['min_order_date']} to {report['date_range']['max_order_date']}",
+        },
         {"Metric": "Total Net Sales (INR)", "Value": report["summary_kpis"]["total_sales"]},
         {"Metric": "Total Profit (INR)", "Value": report["summary_kpis"]["total_profit"]},
         {"Metric": "Profit Margin (%)", "Value": report["summary_kpis"]["profit_margin_pct"]},
@@ -80,21 +91,55 @@ def export_excel_workbook(
     category_df["Total_Sales"] = category_df["Total_Sales"].round(2)
     category_df["Total_Profit"] = category_df["Total_Profit"].round(2)
     category_df["Avg_Rating"] = category_df["Avg_Rating"].round(2)
-    category_df["Profit_Margin_Pct"] = ((category_df["Total_Profit"] / category_df["Total_Sales"]) * 100).round(2)
+    category_df["Profit_Margin_Pct"] = (
+        (category_df["Total_Profit"] / category_df["Total_Sales"]) * 100
+    ).round(2)
 
     audit_df = pd.DataFrame(
         [
-            {"Cleaning_Step": "Duplicate Transaction_IDs Removed", "Records_Affected": report["duplicates_removed"]},
-            {"Cleaning_Step": "Mixed Date Formats Standardized & Delivery Dates Imputed", "Records_Affected": report["delivery_dates_imputed"]},
-            {"Cleaning_Step": "Region Labels Standardized (via State Mapping)", "Records_Affected": report["regions_standardized"]},
-            {"Cleaning_Step": "Gender Labels Standardized", "Records_Affected": report["genders_standardized"]},
-            {"Cleaning_Step": "Invalid/Missing Discounts Repaired", "Records_Affected": report["discounts_repaired"]},
-            {"Cleaning_Step": "Age Outliers/Nulls Repaired or Imputed", "Records_Affected": report["ages_repaired_or_imputed"]},
-            {"Cleaning_Step": "Missing Income Values Imputed", "Records_Affected": report["incomes_imputed"]},
-            {"Cleaning_Step": "Missing Customer Ratings Imputed", "Records_Affected": report["ratings_imputed"]},
-            {"Cleaning_Step": "Missing Satisfaction Levels Imputed", "Records_Affected": report["satisfaction_imputed"]},
+            {
+                "Cleaning_Step": "Duplicate Transaction_IDs Removed",
+                "Records_Affected": report["duplicates_removed"],
+            },
+            {
+                "Cleaning_Step": "Mixed Date Formats Standardized & Delivery Dates Imputed",
+                "Records_Affected": report["delivery_dates_imputed"],
+            },
+            {
+                "Cleaning_Step": "Region Labels Standardized (via State Mapping)",
+                "Records_Affected": report["regions_standardized"],
+            },
+            {
+                "Cleaning_Step": "Gender Labels Standardized",
+                "Records_Affected": report["genders_standardized"],
+            },
+            {
+                "Cleaning_Step": "Invalid/Missing Discounts Repaired",
+                "Records_Affected": report["discounts_repaired"],
+            },
+            {
+                "Cleaning_Step": "Age Outliers/Nulls Repaired or Imputed",
+                "Records_Affected": report["ages_repaired_or_imputed"],
+            },
+            {
+                "Cleaning_Step": "Missing Income Values Imputed",
+                "Records_Affected": report["incomes_imputed"],
+            },
+            {
+                "Cleaning_Step": "Missing Customer Ratings Imputed",
+                "Records_Affected": report["ratings_imputed"],
+            },
+            {
+                "Cleaning_Step": "Missing Satisfaction Levels Imputed",
+                "Records_Affected": report["satisfaction_imputed"],
+            },
         ]
     )
+
+    fact_df = pd.read_csv(STAR_SCHEMA_DIR / "fact_sales.csv")
+    dim_loc_df = pd.read_csv(STAR_SCHEMA_DIR / "dim_locations.csv")
+    dim_prod_df = pd.read_csv(STAR_SCHEMA_DIR / "dim_products.csv")
+    dim_cust_df = pd.read_csv(STAR_SCHEMA_DIR / "dim_customers.csv")
 
     with pd.ExcelWriter(out_path, engine="openpyxl") as writer:
         sheets = {
@@ -105,6 +150,11 @@ def export_excel_workbook(
             "Top_Products_By_Region": sql_results["top_products_per_region"],
             "State_Performance": sql_results["state_share_window"],
             "Data_Cleaning_Audit": audit_df,
+            "Cleaned_Dataset": df,
+            "Fact_Sales": fact_df,
+            "Dim_Locations": dim_loc_df,
+            "Dim_Products": dim_prod_df,
+            "Dim_Customers": dim_cust_df,
         }
         for sheet_name, sheet_df in sheets.items():
             sheet_df.to_excel(writer, sheet_name=sheet_name, index=False)
@@ -144,7 +194,7 @@ def export_pdf_report(
     sql_results: dict[str, pd.DataFrame],
     out_path: Path,
 ) -> Path:
-    """Create a polished PDF summary report covering ETL, Oracle SQL, KPIs, and Power BI."""
+    """Create a polished PDF summary report including the GitHub repo link, ETL, SQL, and KPIs."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
     styles = getSampleStyleSheet()
     title_style = ParagraphStyle(
@@ -192,6 +242,10 @@ def export_pdf_report(
         Paragraph("Project 1: Retail Sales Performance Dashboard", title_style),
         Paragraph(
             "Domain: Retail & E-Commerce | Tools: Python (Pandas, Plotly, Streamlit), Oracle SQL, Power BI",
+            body_style,
+        ),
+        Paragraph(
+            f'<b>GitHub Repository:</b> <link href="{GITHUB_REPO_URL}" color="#1E3A8A">{GITHUB_REPO_URL}</link>',
             body_style,
         ),
         Spacer(1, 10),
@@ -273,7 +327,7 @@ def generate_all_submissions() -> tuple[Path, Path]:
     sql_results = run_analytical_queries()
 
     xlsx_path = export_excel_workbook(
-        df, report, sql_results, SUBMISSIONS_DIR / "Sales_Performance_Executive_Workbook.xlsx"
+        df, report, sql_results, SUBMISSIONS_DIR / "Sales_Performance_Complete_Output.xlsx"
     )
     pdf_path = export_pdf_report(
         df, report, sql_results, SUBMISSIONS_DIR / "Sales_Performance_Dashboard_Report.pdf"
@@ -283,5 +337,5 @@ def generate_all_submissions() -> tuple[Path, Path]:
 
 if __name__ == "__main__":
     xlsx_out, pdf_out = generate_all_submissions()
-    print("Generated Excel:", xlsx_out)
-    print("Generated PDF:  ", pdf_out)
+    print("Generated Combined Excel:", xlsx_out)
+    print("Generated PDF Report:  ", pdf_out)
